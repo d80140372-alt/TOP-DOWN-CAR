@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>TOP DOWN CAR TEMPLATE</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Top-Down Pro Racer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            background-color: #222;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .ui-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            pointer-events: none;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        .controls-mobile {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            pointer-events: none;
+            display: none; /* Shown via JS if mobile */
+        }
+        .joystick-container {
+            width: 120px;
+            height: 120px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            position: relative;
+            pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.3);
+        }
+        .joystick-knob {
+            width: 50px;
+            height: 50px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .pedals {
+            display: flex;
+            gap: 20px;
+            pointer-events: auto;
+        }
+        .pedal {
+            width: 70px;
+            height: 100px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            border: 2px solid rgba(255,255,255,0.4);
+            user-select: none;
+        }
+        .pedal:active {
+            background: rgba(255,255,255,0.5);
+        }
+        #menu {
+            position: absolute;
+            z-index: 10;
+            background: rgba(0,0,0,0.85);
+            padding: 2rem;
+            border-radius: 1rem;
+            text-align: center;
+            color: white;
+            border: 1px solid #444;
+            max-width: 400px;
+        }
+        .hue-slider {
+            width: 100%;
+            margin: 20px 0;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI -->
+    <div class="ui-overlay">
+        <div class="text-2xl font-bold" id="speed-text">0 KM/H</div>
+        <div class="text-lg" id="score-text">Distance: 0m</div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div class="controls-mobile" id="mobile-ui">
+        <div class="joystick-container" id="joystick">
+            <div class="joystick-knob" id="knob"></div>
+        </div>
+        <div class="pedals">
+            <div class="pedal" id="brake-btn">BRAKE</div>
+            <div class="pedal" id="gas-btn">GAS</div>
+        </div>
+    </div>
+
+    <!-- Start/Pause Menu -->
+    <div id="menu">
+        <h1 class="text-4xl font-black mb-4 tracking-tighter">TOP DOWN RACER</h1>
+        <p class="mb-4 text-gray-400">Select your car color and hit the road.</p>
+        
+        <input type="range" min="0" max="360" value="0" class="hue-slider" id="hue-picker">
+        <div id="car-preview" class="mb-6 flex justify-center">
+             <!-- Preview canvas for car -->
+             <canvas id="previewCanvas" width="100" height="60"></canvas>
+        </div>
+
+        <button id="start-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-full font-bold transition-all w-full">START ENGINE</button>
+        <p class="mt-4 text-xs text-gray-500">DESKTOP: WASD / ARROWS to Drive<br>MOBILE: JOYSTICK/GAS AND BRAKE to Drive</p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const menu = document.getElementById('menu');
+    const startBtn = document.getElementById('start-btn');
+    const huePicker = document.getElementById('hue-picker');
+    const speedText = document.getElementById('speed-text');
+    const scoreText = document.getElementById('score-text');
+    const mobileUI = document.getElementById('mobile-ui');
+
+    // Asset Map
+    const IMAGES = {
+        driving: 'https://i.ibb.co/Xf0p1w57/Top-Down-Colored-Car-Hueable-Driving.png',
+        leftTurn: 'https://i.ibb.co/Ng6fzS55/Top-Down-Colored-Car-Hueable-Left-Turn.png',
+        rightTurn: 'https://i.ibb.co/k61J9Gh1/Top-Down-Colored-Car-Hueable-Right-Turn.png',
+        sharpLeft: 'https://i.ibb.co/0j0LCKqS/Top-Down-Colored-Car-Hueable-Sharp-Left-Turn.png',
+        fullLeft: 'https://i.ibb.co/KTJmb48/Top-Down-Colored-Car-Hueable-Full-Turn-Left.png',
+        fullRight: 'https://i.ibb.co/1Y86NwRk/Top-Down-Colored-Car-Hueable-Full-Turn-Right.png',
+        reverse: 'https://i.ibb.co/27jtNw1S/Top-Down-Colored-Car-Hueable-Reverse.png'
+    };
+
+    const loadedImages = {};
+    let imagesLoaded = 0;
+    const totalImages = Object.keys(IMAGES).length;
+
+    function loadAssets() {
+        for (let key in IMAGES) {
+            const img = new Image();
+            img.src = IMAGES[key];
+            img.onload = () => {
+                imagesLoaded++;
+                loadedImages[key] = img;
+                if (imagesLoaded === totalImages) {
+                    drawPreview();
+                }
+            };
+        }
+    }
+
+    // Game Constants
+    const SCALE = 1.2;
+    const CAR_WIDTH = 40 * SCALE;
+    const CAR_HEIGHT = 80 * SCALE;
+    const FRICTION = 0.98;
+    const ACCEL = 0.2;
+    const STEER_POWER = 0.04;
+    const MAX_SPEED = 12;
+    
+    // Game State
+    let gameActive = false;
+    let currentHue = 0;
+    let car = {
+        x: 0,
+        y: 0,
+        angle: -Math.PI / 2,
+        speed: 0,
+        steer: 0,
+        distance: 0
+    };
+
+    let keys = {};
+    let touchControls = { gas: false, brake: false, steer: 0 };
+
+    // Initialization
+    function init() {
+        resize();
+        loadAssets();
+        window.addEventListener('resize', resize);
+        
+        // Input Handlers
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        // Mobile Logic
+        if ('ontouchstart' in window) {
+            mobileUI.style.display = 'flex';
+            setupMobileControls();
+        }
+
+        startBtn.addEventListener('click', () => {
+            menu.style.display = 'none';
+            gameActive = true;
+            car.x = canvas.width / 2;
+            car.y = canvas.height / 2;
+            requestAnimationFrame(gameLoop);
+        });
+
+        huePicker.addEventListener('input', (e) => {
+            currentHue = e.target.value;
+            drawPreview();
+        });
+    }
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+
+    function setupMobileControls() {
+        const gasBtn = document.getElementById('gas-btn');
+        const brakeBtn = document.getElementById('brake-btn');
+        const joystick = document.getElementById('joystick');
+        const knob = document.getElementById('knob');
+
+        gasBtn.ontouchstart = () => touchControls.gas = true;
+        gasBtn.ontouchend = () => touchControls.gas = false;
+        brakeBtn.ontouchstart = () => touchControls.brake = true;
+        brakeBtn.ontouchend = () => touchControls.brake = false;
+
+        joystick.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = joystick.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const dist = Math.min(60, Math.sqrt(dx*dx + dy*dy));
+            const angle = Math.atan2(dy, dx);
+            
+            const moveX = Math.cos(angle) * dist;
+            const moveY = Math.sin(angle) * dist;
+            
+            knob.style.transform = `translate(calc(-50% + ${moveX}px), calc(-50% + ${moveY}px))`;
+            touchControls.steer = moveX / 60;
+        });
+
+        joystick.ontouchend = () => {
+            knob.style.transform = `translate(-50%, -50%)`;
+            touchControls.steer = 0;
+        };
+    }
+
+    function drawPreview() {
+        const pCanvas = document.getElementById('previewCanvas');
+        const pCtx = pCanvas.getContext('2d');
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        if (loadedImages.driving) {
+            pCtx.save();
+            pCtx.filter = `hue-rotate(${currentHue}deg)`;
+            pCtx.translate(pCanvas.width / 2, pCanvas.height / 2);
+            pCtx.rotate(Math.PI / 2);
+            pCtx.drawImage(loadedImages.driving, -20, -40, 40, 80);
+            pCtx.restore();
+        }
+    }
+
+    function update() {
+        // Physics logic
+        let acceleration = 0;
+        if (keys['KeyW'] || keys['ArrowUp'] || touchControls.gas) acceleration += ACCEL;
+        if (keys['KeyS'] || keys['ArrowDown'] || touchControls.brake) acceleration -= ACCEL * 0.5;
+
+        car.speed += acceleration;
+        car.speed *= FRICTION;
+
+        // Steering logic
+        let steering = 0;
+        if (keys['KeyA'] || keys['ArrowLeft']) steering -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) steering += 1;
+        if (touchControls.steer !== 0) steering = touchControls.steer;
+
+        // Steering is harder at low speeds
+        const steerEffect = Math.min(Math.abs(car.speed) / 4, 1);
+        car.angle += steering * STEER_POWER * steerEffect * (car.speed < 0 ? -1 : 1);
+
+        car.x += Math.cos(car.angle) * car.speed;
+        car.y += Math.sin(car.angle) * car.speed;
+
+        car.distance += Math.abs(car.speed) * 0.01;
+        
+        // UI Updates
+        speedText.innerText = `${Math.round(Math.abs(car.speed) * 15)} KM/H`;
+        scoreText.innerText = `Distance: ${Math.round(car.distance)}m`;
+    }
+
+    function getCarSprite() {
+        const steering = (keys['KeyA'] || keys['ArrowLeft']) ? -1 : (keys['KeyD'] || keys['ArrowRight']) ? 1 : touchControls.steer;
+        const isReversing = car.speed < -0.5;
+
+        if (isReversing) return loadedImages.reverse;
+        
+        if (steering < -0.7) return loadedImages.fullLeft;
+        if (steering < -0.4) return loadedImages.sharpLeft;
+        if (steering < -0.1) return loadedImages.leftTurn;
+        
+        if (steering > 0.7) return loadedImages.fullRight;
+        if (steering > 0.1) return loadedImages.rightTurn;
+
+        return loadedImages.driving;
+    }
+
+    function drawTrack() {
+        // Simple procedural grid/track feel
+        const gridSize = 100;
+        const offsetX = -car.x % gridSize;
+        const offsetY = -car.y % gridSize;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 2;
+
+        for (let x = offsetX; x < canvas.width; x += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        }
+        for (let y = offsetY; y < canvas.height; y += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+        }
+
+        // Road markings
+        ctx.fillStyle = "#444";
+        // Fake road based on car location
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Save world view
+        ctx.save();
+        // Camera follows car
+        ctx.translate(canvas.width / 2 - car.x, canvas.height / 2 - car.y);
+        
+        drawTrack();
+
+        // Draw Car
+        ctx.save();
+        ctx.translate(car.x, car.y);
+        ctx.rotate(car.angle + Math.PI / 2);
+        
+        // Apply Hue
+        ctx.filter = `hue-rotate(${currentHue}deg)`;
+        
+        const sprite = getCarSprite();
+        if (sprite) {
+            ctx.drawImage(sprite, -CAR_WIDTH / 2, -CAR_HEIGHT / 2, CAR_WIDTH, CAR_HEIGHT);
+        }
+        
+        ctx.restore();
+        ctx.restore();
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    init();
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
